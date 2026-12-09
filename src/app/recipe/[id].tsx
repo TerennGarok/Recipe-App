@@ -132,21 +132,20 @@ export default function RecipeScreen() {
     ]);
   }
 
+  function confirmDeleteRecipe() {
+    Alert.alert(`Delete “${r.title}”?`, 'The recipe and its photos are removed from this phone. Meal plan entries stay as plain text. This can’t be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => deleteRecipe(r.id).then(() => router.back()) },
+    ]);
+  }
+
   function moreMenu() {
     chooseAction(r.title, [
       { label: 'Edit recipe', onPress: () => router.push(`/edit/${r.id}`) },
       { label: 'Add to meal plan', onPress: () => setPlanning(true) },
       { label: 'Share with family', onPress: () => withBusy('Preparing file…', () => shareRecipes([r]).then((w) => w.length && Alert.alert('Note', w.join('\n')))) },
       ...(r.source.url ? [{ label: 'Open original page', onPress: () => WebBrowser.openBrowserAsync(r.source.url!) }] : []),
-      {
-        label: 'Delete recipe',
-        destructive: true,
-        onPress: () =>
-          Alert.alert('Delete recipe?', `"${r.title}" and its photos will be removed from this device.`, [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Delete', style: 'destructive', onPress: () => deleteRecipe(r.id).then(() => router.back()) },
-          ]),
-      },
+      { label: 'Delete recipe', destructive: true, onPress: confirmDeleteRecipe },
     ]);
   }
 
@@ -286,6 +285,9 @@ export default function RecipeScreen() {
             <T kind="secondary">{r.notes}</T>
           </View>
         ) : null}
+        <View style={[styles.section, { marginTop: Spacing.lg }]}>
+          <Button title="Delete recipe" icon="trash-outline" variant="ghost" onPress={confirmDeleteRecipe} style={{ alignSelf: 'center' }} />
+        </View>
       </ScrollView>
 
       {shopMode ? (

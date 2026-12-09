@@ -69,12 +69,22 @@ export function IconButton({ name, onPress, label, color }: { name: IconName; on
   );
 }
 
-export function Card({ children, style, onPress }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
+export function Card({
+  children,
+  style,
+  onPress,
+  onLongPress,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  onPress?: () => void;
+  onLongPress?: () => void;
+}) {
   const t = useTheme();
   const base = [styles.card, { backgroundColor: t.card, borderColor: t.border }, style];
-  if (!onPress) return <View style={base}>{children}</View>;
+  if (!onPress && !onLongPress) return <View style={base}>{children}</View>;
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [base, { opacity: pressed ? 0.85 : 1 }]}>
+    <Pressable onPress={onPress} onLongPress={onLongPress} delayLongPress={350} style={({ pressed }) => [base, { opacity: pressed ? 0.85 : 1 }]}>
       {children}
     </Pressable>
   );

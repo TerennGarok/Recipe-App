@@ -18,7 +18,7 @@ A personal, on-device recipe box for iPhone and Android. Claude reads, cleans up
 | **Meal ideas** | Not sure what to make? Pick ingredients and tags (search for them, or tap from the list); every pick narrows the recipes to ones that have all of them. |
 | **Step timers** | Steps that mention a time ("bake 25–30 minutes", "simmer 1 hr 15 min") get a timer button. Run as many as you like; they show in a tray on every screen, keep running if you leave the app, show in your notifications while RecipeBox is in the background, and alarm when done. On Android, allow **precise alarms** in Settings so they go off exactly on time. |
 | **Claude spending** | Settings shows your estimated remaining Anthropic credit and the average cost per recipe cleanup. Anthropic doesn't let apps read the balance, so you enter it once (and again when you top up) and the app subtracts the cost of each request. |
-| **Everything else** | Search by title, ingredient or tag. Favorites. Tap steps to check them off while cooking; press and hold an ingredient or step to edit or delete it. Edit anything, with an optional "Tidy up with Claude" pass. Works in dark mode. |
+| **Everything else** | Search by title, ingredient or tag. Favorites. Tap steps to check them off while cooking; press and hold an ingredient or step to edit or delete it. Delete a recipe from the bottom of its page, or press and hold recipes in the list (or tap **Select**) to delete several at once. Edit anything, with an optional "Tidy up with Claude" pass. Works in dark mode. |
 
 Recipes, photos and videos are stored **only on the device**: there's no server and no account. Your Anthropic API key and AnyList login are kept in the iOS Keychain / Android Keystore.
 

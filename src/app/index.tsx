@@ -1,6 +1,6 @@
 import { Link, Stack, router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RecipeRow } from '@/components/recipe-row';
@@ -8,6 +8,7 @@ import { Button, Card, Chip, Icon, IconButton, T } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { useBatch } from '@/lib/batch';
 import { useRecipeList } from '@/lib/db';
+import { deleteRecipes } from '@/lib/recipes';
 import { useHasAnthropicKey } from '@/lib/settings';
 
 export default function Home() {
@@ -19,6 +20,36 @@ export default function Home() {
   const hasKey = useHasAnthropicKey();
   const batch = useBatch();
   const batchLeft = batch.summary.waiting + batch.summary.working;
+  // Selection mode (press and hold a recipe, or tap Select) for deleting several at once.
+  const [selected, setSelected] = useState<Set<string> | null>(null);
+  const toggle = (id: string) =>
+    setSelected((cur) => {
+      const next = new Set(cur ?? []);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  function confirmDelete() {
+    if (!selected?.size) return;
+    const ids = [...selected];
+    const one = ids.length === 1 ? recipes?.find((r) => r.id === ids[0])?.title : null;
+    Alert.alert(
+      one ? `Delete “${one}”?` : `Delete ${ids.length} recipes?`,
+      'They and their photos are removed from this phone. Meal plan entries stay as plain text. This can’t be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await deleteRecipes(ids);
+            setSelected(null);
+          },
+        },
+      ],
+    );
+  }
 
   return (
     <View style={{ flex: 1, backgroundColor: t.background }}>
@@ -83,10 +114,22 @@ export default function Home() {
             <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
               <Chip label="All" selected={!favorites} onPress={() => setFavorites(false)} />
               <Chip label="Favorites" icon="heart" selected={favorites} onPress={() => setFavorites(true)} />
+              <View style={{ flex: 1 }} />
+              {recipes?.length ? (
+                <Chip label={selected ? 'Done' : 'Select'} icon={selected ? 'close' : 'checkmark-circle-outline'} selected={!!selected} onPress={() => setSelected(selected ? null : new Set())} />
+              ) : null}
             </View>
           </View>
         }
-        renderItem={({ item }) => <RecipeRow recipe={item} />}
+        renderItem={({ item }) => (
+          <RecipeRow
+            recipe={item}
+            selected={selected ? selected.has(item.id) : undefined}
+            onPress={selected ? () => toggle(item.id) : undefined}
+            onLongPress={() => toggle(item.id)}
+          />
+        )}
+        extraData={selected}
         ListEmptyComponent={
           recipes ? (
             <View style={styles.empty}>
@@ -102,9 +145,21 @@ export default function Home() {
           ) : undefined
         }
       />
-      <View style={[styles.fabWrap, { bottom: insets.bottom + Spacing.lg }]}>
-        <Button title="Add recipe" icon="add" onPress={() => router.push('/add')} style={styles.fab} />
-      </View>
+      {selected ? (
+        <View style={[styles.selectBar, { backgroundColor: t.card, borderColor: t.border, paddingBottom: insets.bottom + Spacing.md }]}>
+          <Button
+            title={recipes && selected.size === recipes.length ? 'Select none' : 'Select all'}
+            variant="secondary"
+            onPress={() => setSelected(recipes && selected.size === recipes.length ? new Set() : new Set((recipes ?? []).map((r) => r.id)))}
+            style={{ flex: 1 }}
+          />
+          <Button title={selected.size ? `Delete ${selected.size}` : 'Delete'} icon="trash-outline" variant="danger" disabled={!selected.size} onPress={confirmDelete} style={{ flex: 1 }} />
+        </View>
+      ) : (
+        <View style={[styles.fabWrap, { bottom: insets.bottom + Spacing.lg }]}>
+          <Button title="Add recipe" icon="add" onPress={() => router.push('/add')} style={styles.fab} />
+        </View>
+      )}
     </View>
   );
 }
@@ -114,6 +169,7 @@ const styles = StyleSheet.create({
   thumb: { width: 72, height: 72, borderRadius: Radius.md, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.md },
   empty: { alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.xxl },
+  selectBar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: Spacing.sm, padding: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
   fabWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   fab: { borderRadius: Radius.pill, paddingHorizontal: Spacing.xl, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4 },
 });
