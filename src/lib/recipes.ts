@@ -92,6 +92,10 @@ export async function deleteRecipe(id: string): Promise<void> {
   await deleteRecipeRow(id);
 }
 
+export async function deleteRecipes(ids: string[]): Promise<void> {
+  for (const id of ids) await deleteRecipe(id);
+}
+
 export async function toggleFavorite(r: Recipe): Promise<void> {
   await saveRecipe({ ...r, favorite: !r.favorite }, { touch: false });
 }

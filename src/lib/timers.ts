@@ -31,26 +31,26 @@ const alarmId = (t: Timer) => `timer-${t.id}`;
 const runningId = (t: Timer) => `timer-running-${t.id}`;
 
 let timers: Timer[] = [];
-let version = 0;
 const listeners = new Set<() => void>();
 
 function emit() {
-  version++;
   listeners.forEach((l) => l());
   getDb()
     .runAsync('INSERT OR REPLACE INTO app_kv (key, value) VALUES (?, ?)', ['timers', JSON.stringify(timers)])
     .catch(() => {});
 }
 
+/** Current timers (the array is replaced on every change, so this snapshot is safe to memoize on). */
 export function useTimers(): Timer[] {
-  useSyncExternalStore(
+  return useSyncExternalStore(
     (l) => {
       listeners.add(l);
-      return () => listeners.delete(l);
+      return () => {
+        listeners.delete(l);
+      };
     },
-    () => version,
+    () => timers,
   );
-  return timers;
 }
 
 /** Re-renders every `ms` while `active`, for countdown displays. */

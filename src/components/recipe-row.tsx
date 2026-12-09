@@ -9,13 +9,28 @@ import { coverImage } from '@/lib/recipes';
 import type { Recipe } from '@/lib/types';
 
 /** One recipe in a list: cover photo, title, time/source and tags. */
-export function RecipeRow({ recipe, onPress }: { recipe: Recipe; onPress?: () => void }) {
+export function RecipeRow({
+  recipe,
+  onPress,
+  onLongPress,
+  selected,
+}: {
+  recipe: Recipe;
+  onPress?: () => void;
+  onLongPress?: () => void;
+  /** Shows a checkbox when defined (selection mode). */
+  selected?: boolean;
+}) {
   const t = useTheme();
   const cover = coverImage(recipe);
   const uri = cover ? mediaUri(cover) : null;
   const meta = [recipe.totalTime ?? recipe.cookTime, recipe.source.name].filter(Boolean).join(' · ');
   return (
-    <Card onPress={onPress ?? (() => router.push(`/recipe/${recipe.id}`))} style={styles.row}>
+    <Card
+      onPress={onPress ?? (() => router.push(`/recipe/${recipe.id}`))}
+      onLongPress={onLongPress}
+      style={[styles.row, selected && { borderColor: t.primary, borderWidth: 1.5 }]}>
+      {selected !== undefined ? <Icon name={selected ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={selected ? t.primary : t.textSecondary} /> : null}
       <View style={[styles.thumb, { backgroundColor: t.chip }]}>
         {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" /> : <Icon name="restaurant-outline" color={t.textSecondary} />}
       </View>

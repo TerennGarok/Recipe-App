@@ -1,9 +1,10 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ActionSheet, type ActionMenu } from '@/components/action-sheet';
 import { ImageEditor } from '@/components/image-editor';
 import { LineEditor, type LineEdit } from '@/components/line-editor';
 import { ListPickerSheet } from '@/components/list-picker';
@@ -23,25 +24,6 @@ import { mediaUri } from '@/lib/media';
 import { addMedia, deleteRecipe, guessMediaKind, makeCover, removeMedia, replaceMediaImage, toggleFavorite, type LocalAsset } from '@/lib/recipes';
 import { shareRecipes } from '@/lib/share';
 import type { Ingredient, Media, Recipe } from '@/lib/types';
-
-type Option = { label: string; onPress: () => void; destructive?: boolean };
-
-/** Native action sheet on iOS, alert-style menu on Android. */
-function chooseAction(title: string, options: Option[]) {
-  if (Platform.OS === 'ios') {
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title,
-        options: [...options.map((o) => o.label), 'Cancel'],
-        cancelButtonIndex: options.length,
-        destructiveButtonIndex: options.findIndex((o) => o.destructive),
-      },
-      (i) => options[i]?.onPress(),
-    );
-  } else {
-    Alert.alert(title, undefined, [...options.map((o) => ({ text: o.label, onPress: o.onPress, style: o.destructive ? ('destructive' as const) : undefined })), { text: 'Cancel', style: 'cancel' }]);
-  }
-}
 
 function toShoppingItem(i: Ingredient, r: Recipe): ShoppingItemInput {
   return { name: i.item, quantity: i.quantity, details: `${i.text} — for ${r.title}` };
@@ -74,6 +56,7 @@ export default function RecipeScreen() {
   const [cropping, setCropping] = useState<Media | null>(null);
   const [newPhoto, setNewPhoto] = useState<LocalAsset | null>(null);
   const [planning, setPlanning] = useState(false);
+  const [menu, setMenu] = useState<ActionMenu | null>(null);
   const today = toKey(new Date());
   const planned = useRecipePlanDays(id, today);
 
@@ -116,38 +99,37 @@ export default function RecipeScreen() {
   }
 
   function addMediaMenu() {
-    chooseAction('Add photo or video', [
-      { label: 'Take photo or video', onPress: async () => addPicked(await takeWithCamera('photo-or-video')) },
-      { label: 'Choose from library', onPress: async () => addPicked(await pickFromLibrary('photos-and-videos')) },
-      { label: 'From a web link', onPress: () => setLinkPrompt(true) },
-    ]);
+    setMenu({ title: 'Add photo or video', options: [
+      { label: 'Take photo or video', icon: 'camera-outline', onPress: async () => addPicked(await takeWithCamera('photo-or-video')) },
+      { label: 'Choose from library', icon: 'images-outline', onPress: async () => addPicked(await pickFromLibrary('photos-and-videos')) },
+      { label: 'From a web link', icon: 'link', onPress: () => setLinkPrompt(true) },
+    ] });
   }
 
   function mediaMenu(m: Media) {
-    chooseAction(m.kind === 'image' ? 'Photo' : 'Video', [
-      ...(m.kind === 'image' && m.localPath ? [{ label: 'Crop & rotate', onPress: () => setCropping(m) }] : []),
-      ...(m.kind === 'image' ? [{ label: 'Use as cover photo', onPress: () => makeCover(r.id, m.id) }] : []),
-      ...(m.remoteUrl ? [{ label: 'Open original link', onPress: () => WebBrowser.openBrowserAsync(m.remoteUrl!) }] : []),
-      { label: 'Remove', destructive: true, onPress: () => removeMedia(r.id, m.id) },
+    setMenu({ title: m.kind === 'image' ? 'Photo' : 'Video', options: [
+      ...(m.kind === 'image' && m.localPath ? [{ label: 'Crop & rotate', icon: 'crop' as const, onPress: () => setCropping(m) }] : []),
+      ...(m.kind === 'image' ? [{ label: 'Use as cover photo', icon: 'image-outline' as const, onPress: () => makeCover(r.id, m.id) }] : []),
+      ...(m.remoteUrl ? [{ label: 'Open original link', icon: 'open-outline' as const, onPress: () => WebBrowser.openBrowserAsync(m.remoteUrl!) }] : []),
+      { label: 'Remove', icon: 'trash-outline', destructive: true, onPress: () => removeMedia(r.id, m.id) },
+    ] });
+  }
+
+  function confirmDeleteRecipe() {
+    Alert.alert(`Delete “${r.title}”?`, 'The recipe and its photos are removed from this phone. Meal plan entries stay as plain text. This can’t be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: () => deleteRecipe(r.id).then(() => router.back()) },
     ]);
   }
 
   function moreMenu() {
-    chooseAction(r.title, [
-      { label: 'Edit recipe', onPress: () => router.push(`/edit/${r.id}`) },
-      { label: 'Add to meal plan', onPress: () => setPlanning(true) },
-      { label: 'Share with family', onPress: () => withBusy('Preparing file…', () => shareRecipes([r]).then((w) => w.length && Alert.alert('Note', w.join('\n')))) },
-      ...(r.source.url ? [{ label: 'Open original page', onPress: () => WebBrowser.openBrowserAsync(r.source.url!) }] : []),
-      {
-        label: 'Delete recipe',
-        destructive: true,
-        onPress: () =>
-          Alert.alert('Delete recipe?', `"${r.title}" and its photos will be removed from this device.`, [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Delete', style: 'destructive', onPress: () => deleteRecipe(r.id).then(() => router.back()) },
-          ]),
-      },
-    ]);
+    setMenu({ title: r.title, options: [
+      { label: 'Edit recipe', icon: 'create-outline', onPress: () => router.push(`/edit/${r.id}`) },
+      { label: 'Add to meal plan', icon: 'calendar-outline', onPress: () => setPlanning(true) },
+      { label: 'Share with family', icon: 'share-outline', onPress: () => withBusy('Preparing file…', () => shareRecipes([r]).then((w) => w.length && Alert.alert('Note', w.join('\n')))) },
+      ...(r.source.url ? [{ label: 'Open original page', icon: 'open-outline' as const, onPress: () => WebBrowser.openBrowserAsync(r.source.url!) }] : []),
+      { label: 'Delete recipe', icon: 'trash-outline', destructive: true, onPress: confirmDeleteRecipe },
+    ] });
   }
 
   const toggle = (set: Set<string>, setter: (s: Set<string>) => void, key: string) => {
@@ -286,6 +268,9 @@ export default function RecipeScreen() {
             <T kind="secondary">{r.notes}</T>
           </View>
         ) : null}
+        <View style={[styles.section, { marginTop: Spacing.lg }]}>
+          <Button title="Delete recipe" icon="trash-outline" variant="ghost" onPress={confirmDeleteRecipe} style={{ alignSelf: 'center' }} />
+        </View>
       </ScrollView>
 
       {shopMode ? (
@@ -308,6 +293,7 @@ export default function RecipeScreen() {
           setSelected(new Set());
         }}
       />
+      <ActionSheet menu={menu} onClose={() => setMenu(null)} />
       <PlanRecipeSheet recipe={r} visible={planning} onClose={() => setPlanning(false)} />
       <ImageEditor
         uri={cropping ? mediaUri(cropping) : null}

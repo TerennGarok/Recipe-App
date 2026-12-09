@@ -21,27 +21,31 @@ const CONCURRENCY = 2;
 
 type State = { items: BatchItem[]; running: boolean; keepPhotos: boolean };
 let state: State = { items: [], running: false, keepPhotos: true };
-let version = 0;
 const listeners = new Set<() => void>();
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
-  version++;
   listeners.forEach((l) => l());
   getDb()
     .runAsync('INSERT OR REPLACE INTO app_kv (key, value) VALUES (?, ?)', ['batch', JSON.stringify({ items: state.items, keepPhotos: state.keepPhotos })])
     .catch(() => {});
 }
 
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+};
+
+/**
+ * Current queue. The snapshot itself is returned (state is replaced, never mutated), so the
+ * React Compiler sees each change; reading the module variable directly in render would be
+ * cached forever by the compiler.
+ */
 export function useBatch(): State & { summary: ReturnType<typeof summarize> } {
-  useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => version,
-  );
-  return { ...state, summary: summarize(state.items) };
+  const snapshot = useSyncExternalStore(subscribe, () => state);
+  return { ...snapshot, summary: summarize(snapshot.items) };
 }
 
 function batchDir(): Directory {
